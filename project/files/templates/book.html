@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<section>
+  <article>
+    <h1>Make a reservation</h1>
+    <!--Begin row-->
+    <div class="row">
+      <!--Begin col-->
+      <div class="column">
+        <form id="booking-form">
+          {% csrf_token %}
+          <p><label for="id_first_name">First name:</label> <input type="text" name="first_name" maxlength="200" required id="id_first_name"></p>
+          <p><label for="id_reservation_date">Reservation date:</label> <input type="text" name="reservation_date" maxlength="200" required id="id_reservation_date"></p>
+          <p><label for="id_reservation_slot">Reservation slot:</label> <select name="reservation_slot" id="id_reservation_slot"></select></p>
+          <input type="submit" value="Reserve Now" id="button">
+        </form>
+      </div>
+      <!--End col-->
+
+      <!--Begin col-->
+      <div class="column">
+        <img src="{% static 'img/book_table.jpeg' %}" alt="Book Reserved" />
+        <div class="videowrap">
+          <iframe
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d11898.289517452584!2d-87.60853049433447!3d41.79442860243028!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x880e2912ce6f7027%3A0xc0cfb5545d4a37b2!2sHyde%20Park%2C%20Chicago%2C%20IL%2C%20USA!5e0!3m2!1sen!2spt!4v1662384760663!5m2!1sen!2spt"
+            width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+      </div>
+      <!--End col-->
+    </div>
+    <!--End row-->
+    <div id="booking-list">
+      <!-- Booking entries will be displayed here -->
+    </div>
+
+  </article>
+</section>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    console.log("Hello");
+  
+    const dateInput = document.getElementById("id_reservation_date");
+    const form = document.getElementById('booking-form');
+  
+    dateInput.type = "date";
+    dateInput.valueAsDate = new Date();
+    dateInput.addEventListener('change', getBookings);
+  
+    let reserved_slots = [];
+    let bookings = '';
+  
+    function getBookings() {
+      const date = dateInput.value;
+      fetch(`/bookings/?date=${date}`)
+        .then(response => response.json())
+        .then(data => {
+          reserved_slots = [];
+          bookings = '';
+          for (const item of data) {
+            console.log(item.fields);
+            reserved_slots.push(parseInt(item.fields.reservation_slot)); // ✅ ensure int
+            bookings += `<p>${item.fields.first_name} - ${formatTime(item.fields.reservation_slot)}</p>`;
+          }
+          if (data.length === 0) {
+            bookings = '<p>No Bookings</p>';
+          }
+          updateSlotOptions();
+          document.getElementById('booking-list').innerHTML = bookings;
+        });
+    }
+  
+    function updateSlotOptions() {
+      let slot_options = '<option value="" disabled selected>Select time</option>';
+      for (let i = 10; i < 20; i++) {
+        const label = formatTime(i);
+        if (reserved_slots.includes(i)) {
+          slot_options += `<option value=${i} disabled>${label}</option>`;
+        } else {
+          slot_options += `<option value=${i}>${label}</option>`;
+        }
+      }
+      document.getElementById('id_reservation_slot').innerHTML = slot_options;
+    }
+  
+    function formatTime(time) {
+      if (time < 12) return `${time}:00 AM`;
+      if (time === 12) return '12:00 PM';
+      return `${time - 12}:00 PM`;
+    }
+  
+    // ✅ Submit handler (now guaranteed to attach)
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const formData = new FormData(this);
+      const data = {
+        first_name: formData.get('first_name'),
+        reservation_date: formData.get('reservation_date'),
+        reservation_slot: parseInt(formData.get('reservation_slot'))
+      };
+  
+      fetch('/bookings/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify(data)
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.error) {
+          alert('Slot already booked!');
+        } else {
+          alert('Booking successful!');
+          getBookings(); // Refresh the bookings
+        }
+      })
+      .catch(error => console.error('Error:', error));
+    });
+  
+    // optional: load today's bookings initially
+    getBookings();
+  });
+  </script>
+  
+{% endblock %}
